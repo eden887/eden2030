@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eden Perfume — Live Sales (Firebase RTDB)</title>
+<style>
+  :root { --bg:#0b0f1e; --panel:#12183a; --muted:#8da0ff; --text:#eef2ff; --accent:#7aa2ff; --accent2:#44f1bf; --danger:#ff6565; --ok:#42d77d; --ink:#0a1028; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; font-family: ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica, Arial; background: radial-gradient(1200px 700px at 10% -10%, #182352 0, transparent 40%), linear-gradient(160deg,#0b0f1e 0,#0b1426 40%,#0a1028 100%); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255,255,255,.06); position:sticky; top:0; backdrop-filter: blur(8px); background: rgba(10,12,28,.45); z-index:10; }
+  header .brand { font-weight:800; letter-spacing:.4px; }
+  header .status { font-size:.85rem; color:var(--muted); }
+  .container { max-width:1200px; margin:18px auto 60px auto; padding:0 16px; }
+  .grid { display:grid; gap:14px; }
+  .g-2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .g-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .card { background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:14px; }
+  .card h3 { margin:.2rem 0 10px; font-size:1rem; font-weight:800; letter-spacing:.2px; }
+  .muted { color:#a9b8ff; opacity:.85; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  input, select, button, textarea { background:#0e1440; border:1px solid rgba(255,255,255,.12); color:var(--text); padding:10px 12px; border-radius:10px; outline:none; }
+  input::placeholder { color:#a0a9df; }
+  button { cursor:pointer; font-weight:800; }
+  .btn { background:linear-gradient(180deg,var(--accent),#2e6dff); border:none; color:#00103a; }
+  .btn2 { background:linear-gradient(180deg,var(--accent2),#0ed9a2); border:none; color:#001c16; }
+  .btn-danger { background:linear-gradient(180deg,#ff8a8a,#ff5454); border:none; color:#2d0000; }
+  .btn-ghost { background:transparent; border:1px dashed rgba(255,255,255,.25); color:var(--muted); }
+  .btn-mini { padding:6px 10px; font-size:.85rem; border-radius:9px; }
+  .kpi { font-size:1.6rem; font-weight:900; margin:4px 0; }
+  table { width:100%; border-collapse: collapse; }
+  th, td { text-align:left; padding:10px; border-bottom:1px solid rgba(255,255,255,.08); font-size:.95rem; }
+  th { color:#b9c6ff; font-weight:800; background: rgba(255,255,255,.02); }
+  .right { text-align:right; }
+  .hide { display:none !important; }
+  .pill { padding:4px 10px; border-radius:999px; font-size:.8rem; border:1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); }
+  .ok { background:rgba(76,243,195,.15); color:#65ffd5; border-color: rgba(76,243,195,.35); }
+  .warn { background:rgba(255,203,112,.15); color:#ffd27a; border-color: rgba(255,203,112,.35); }
+  .bad { background:rgba(255,107,107,.16); color:#ffb5b5; border-color: rgba(255,107,107,.35); }
+  .section-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .mini { font-size:.9rem; }
+  .foot { color:#8ea0ff; font-size:.85rem; margin-top:4px; }
+  .success { color:#9bffcc; }
+  .error { color:#ffb5b5; }
+  .locked { opacity:.55; pointer-events:none; }
+  .hr { height:1px; background:rgba(255,255,255,.08); margin:8px 0; }
+  .brand-mark { display:inline-flex; align-items:center; gap:10px; }
+  .brand-mark .dot { width:10px; height:10px; border-radius:50%; background:linear-gradient(180deg,#7aa2ff,#4cf3c3); box-shadow: 0 0 16px rgba(76,243,195,.45); }
+  .toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  @media (max-width: 950px) { .g-3 { grid-template-columns: 1fr; } .g-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand brand-mark"><span class="dot"></span><div>EDEN Perfume — Live</div></div>
+    <div class="row">
+      <span id="clock" class="status"></span>
+      <span id="sync" class="pill warn" title="Waiting for live data…">Sync: idle</span>
+      <span id="syncTime" class="pill mini">Last synced — never</span>
+      <button id="logoutBtn" class="btn-ghost hide" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- LOGIN -->
+    <section id="loginView" class="grid" style="max-width:560px; margin:60px auto;">
+      <div class="card">
+        <h2 style="margin:6px 0 4px">Welcome back</h2>
+        <div class="muted" style="margin-bottom:12px;">Sign in with your Eden username & password (stored in Firebase Realtime Database).</div>
+        <div class="grid">
+          <label class="mini">User Type</label>
+          <div class="row">
+            <label><input type="radio" name="utype" value="employee" checked> Employee</label>
+            <label style="margin-left:14px;"><input type="radio" name="utype" value="admin"> Admin</label>
+          </div>
+          <div class="row">
+            <input id="username" placeholder="Username (e.g., john.doe)" style="flex:1;">
+          </div>
+          <div class="row">
+            <input id="password" type="password" placeholder="Password" style="flex:1;">
+          </div>
+          <button class="btn" onclick="attemptLogin()">Sign in</button>
+          <div id="loginError" class="error mini"></div>
+          <div class="foot">Seed users in <code>/employees</code>: <code>{ name, username, password, role }</code>. Role is <b>employee</b> or <b>admin</b>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EMPLOYEE -->
+    <section id="employeeView" class="hide">
+      <div class="grid g-3">
+        <div class="card">
+          <div class="section-title"><h3>Sales Entry</h3><span id="employeeName" class="muted mini"></span></div>
+          <div class="grid">
+            <label class="mini">Store</label>
+            <select id="storeSelect" onchange="onStoreChange()"></select>
+
+            <label class="mini">Product</label>
+            <select id="productSelect" onchange="updateTotal()"></select>
+
+            <label class="mini">Date</label>
+            <input id="saleDate" type="date">
+
+            <label class="mini">Quantity</label>
+            <input id="quantity" type="number" min="1" value="1" oninput="updateTotal()">
+
+            <div class="row">
+              <div class="muted">Unit Price</div>
+              <div id="unitPrice" class="kpi">$0.00</div>
+            </div>
+            <div class="row">
+              <div class="muted">Total</div>
+              <div id="totalAmount" class="kpi">$0.00</div>
+            </div>
+            <div class="toolbar">
+              <button class="btn2" onclick="recordSale()">Record Sale</button>
+              <button class="btn-ghost btn-mini" onclick="resetLocks()">Change Store/Date</button>
+            </div>
+            <div id="saleMsg" class="success mini"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Today’s KPIs</h3>
+          <div class="grid">
+            <div class="row"><span class="muted">Total Sales</span><span id="statSales" class="kpi right" style="margin-left:auto">$0.00</span></div>
+            <div class="row"><span class="muted">Bottles Sold</span><span id="statQty" class="kpi right" style="margin-left:auto">0</span></div>
+            <div class="row"><span class="muted">Est. Salary</span><span id="statSalary" class="kpi right" style="margin-left:auto">$0.00</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title"><h3>Today’s Sales</h3><span id="todayDate" class="muted mini"></span></div>
+          <div class="hr"></div>
+          <table>
+            <thead><tr><th>Time</th><th>Store</th><th>Product</th><th class="right">Qty</th><th class="right">Amount</th></tr></thead>
+            <tbody id="salesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN -->
+    <section id="adminView" class="hide">
+      <div class="grid g-3">
+        <div class="card">
+          <div class="section-title">
+            <h3>Employees</h3>
+            <div class="toolbar">
+              <button class="btn-ghost btn-mini" onclick="openEmpForm()">+ Add</button>
+            </div>
+          </div>
+          <div id="empForm" class="hide" style="margin:8px 0;">
+            <div class="row">
+              <input id="empName" placeholder="Name" style="flex:1;">
+              <input id="empUser" placeholder="Username">
+              <input id="empPass" placeholder="Password">
+            </div>
+            <div class="row">
+              <input id="empFix" type="number" placeholder="Fixed Salary">
+              <input id="empCom" type="number" placeholder="Commission %">
+              <select id="empRole"><option value="employee">employee</option><option value="admin">admin</option></select>
+              <button class="btn2" onclick="saveEmployee()">Save</button>
+              <button class="btn-ghost" onclick="closeEmpForm()">Close</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Name</th><th>Username</th><th>Role</th><th class="right">Actions</th></tr></thead>
+            <tbody id="empBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <h3>Stores</h3>
+            <button class="btn-ghost btn-mini" onclick="openStoreForm()">+ Add</button>
+          </div>
+          <div id="storeForm" class="hide" style="margin:8px 0;">
+            <div class="row">
+              <input id="storeName" placeholder="Store name" style="flex:1;">
+              <button class="btn2" onclick="saveStore()">Save</button>
+              <button class="btn-ghost" onclick="closeStoreForm()">Close</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Store</th><th class="right">Actions</th></tr></thead>
+            <tbody id="storeBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <h3>Products</h3>
+            <button class="btn-ghost btn-mini" onclick="openProdForm()">+ Add</button>
+          </div>
+          <div id="prodForm" class="hide" style="margin:8px 0;">
+            <div class="row">
+              <input id="prodName" placeholder="Product name" style="flex:1;">
+              <button class="btn2" onclick="saveProduct()">Save</button>
+              <button class="btn-ghost" onclick="closeProdForm()">Close</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Product</th><th class="right">Actions</th></tr></thead>
+            <tbody id="prodBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card" style="grid-column: 1 / -1;">
+          <div class="section-title">
+            <h3>Store-Product Price Matrix</h3>
+            <button class="btn-ghost btn-mini" onclick="openPriceForm()">+ Assign Price</button>
+          </div>
+          <div id="priceForm" class="hide" style="margin:8px 0;">
+            <div class="row">
+              <select id="priceStore"></select>
+              <select id="priceProduct"></select>
+              <input id="priceValue" type="number" step="0.01" placeholder="Price">
+              <button class="btn2" onclick="savePrice()">Save</button>
+              <button class="btn-ghost" onclick="closePriceForm()">Close</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Store</th><th>Product</th><th class="right">Price</th><th class="right">Actions</th></tr></thead>
+            <tbody id="priceBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Yesterday Summary</h3>
+          <div class="grid">
+            <div class="row"><span class="muted">Date</span><span id="yesterdayDate" class="kpi right" style="margin-left:auto"></span></div>
+            <div class="row"><span class="muted">Total Sales</span><span id="yesterdayTotalSales" class="kpi right" style="margin-left:auto">$0.00</span></div>
+            <div class="row"><span class="muted">Bottles Sold</span><span id="yesterdayTotalQty" class="kpi right" style="margin-left:auto">0</span></div>
+          </div>
+          <div class="foot" id="yesterdayDateFull"></div>
+        </div>
+
+        <div class="card" style="grid-column: span 2;">
+          <div class="section-title">
+            <h3>All Sales (live)</h3>
+            <div class="toolbar">
+              <button class="btn btn-mini" onclick="exportCSV()">Export CSV</button>
+            </div>
+          </div>
+          <div class="hr"></div>
+          <table>
+            <thead><tr><th>Date</th><th>Time</th><th>Employee</th><th>Store</th><th>Product</th><th class="right">Qty</th><th class="right">Amount</th></tr></thead>
+            <tbody id="allSalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Firebase + App (module) -->
+  <script type="module">
+    // ===================== FIREBASE INIT =====================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js";
+    import { getDatabase, ref, onValue, push, set, update, remove } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA48TjlJJ4umC47LUm88BOpdYzMyVa6DXg",
+      authDomain: "eden-sales-mang-2025.firebaseapp.com",
+      databaseURL: "https://eden-sales-mang-2025-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "eden-sales-mang-2025",
+      storageBucket: "eden-sales-mang-2025.firebasestorage.app",
+      messagingSenderId: "725990539126",
+      appId: "1:725990539126:web:60361650d70021e136c457",
+      measurementId: "G-CYXDS1RMBF"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db  = getDatabase(app);
+
+    // ===================== STATE =====================
+    let employees = [];
+    let stores = [];
+    let products = [];
+    let storePricing = []; // {id, storeId, productId, price}
+    let __allSales = [];
+    let currentUser = null;
+    let isStoreLocked = false, isDateLocked = false, lockedStore = null, lockedDate = null;
+
+    // ===================== UTIL =====================
+    const $ = (id) => document.getElementById(id);
+    const fmtMoney = (n) => `$${(Number(n)||0).toFixed(2)}`;
+    const toArray = (obj) => obj ? Object.entries(obj).map(([id, v]) => ({ id, ...v })) : [];
+    const setSync = (state) => {
+      const el = $('sync');
+      if (!el) return;
+      if (state==='ok'){ el.className='pill ok'; el.textContent='Sync: live'; }
+      else if (state==='idle'){ el.className='pill warn'; el.textContent='Sync: idle'; }
+      else { el.className='pill bad'; el.textContent='Sync: error'; }
+    };
+    const fmtMuscat = (d=new Date(), opts={}) => new Intl.DateTimeFormat(undefined,{ timeZone:'Asia/Muscat', ...opts }).format(d);
+
+    function updateSyncTime(){
+      $('syncTime').textContent = 'Last synced — ' + fmtMuscat(new Date(), { hour:'2-digit', minute:'2-digit', second:'2-digit', year:'numeric', month:'short', day:'2-digit' });
+    }
+
+    // Live clock (Asia/Muscat explicit)
+    function tickClock(){
+      $('clock').textContent = fmtMuscat(new Date(), { weekday:'short', year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+      $('todayDate').textContent = fmtMuscat(new Date(), { weekday:'long', month:'long', day:'numeric' });
+    }
+    setInterval(tickClock, 1000); tickClock();
+
+    // ===================== LIVE LISTENERS =====================
+    onValue(ref(db,'employees'), snap => {
+      employees = toArray(snap.val());
+      updateEmployeeTable();
+      setSync('ok'); updateSyncTime();
+    }, _=>setSync('error'));
+
+    onValue(ref(db,'stores'), snap => { 
+      stores = toArray(snap.val()); updateStoreTable(); updateStoreDropDowns(); setSync('ok'); updateSyncTime();
+    }, _=>setSync('error'));
+
+    onValue(ref(db,'products'), snap => { 
+      products = toArray(snap.val()); updateProductTable(); updateProductDropdown(); updatePriceFormDropdowns(); setSync('ok'); updateSyncTime();
+    }, _=>setSync('error'));
+
+    onValue(ref(db,'storePricing'), snap => { 
+      storePricing = toArray(snap.val()); updatePricingTable(); setSync('ok'); updateSyncTime();
+    }, _=>setSync('error'));
+
+    onValue(ref(db,'sales'), snap => {
+      __allSales = toArray(snap.val());
+      if (currentUser?.role === 'employee') loadTodaysSalesFromFirebase();
+      updateAllSalesTable();
+      updateYesterdaysSalesFromFirebase();
+      setSync('ok'); updateSyncTime();
+    }, _=>setSync('error'));
+
+    // ===================== LOGIN (no email auth) =====================
+    window.attemptLogin = function(){
+      const userType = [...document.getElementsByName('utype')].find(x=>x.checked)?.value || 'employee';
+      const username = $('username').value.trim();
+      const password = $('password').value.trim();
+      if(!username || !password){ return showLoginError('Please enter both username and password'); }
+
+      const user = employees.find(u => u.username===username && u.password===password && u.role===userType);
+      if(!user) return showLoginError('Invalid username or password');
+
+      currentUser = user;
+      $('loginView').classList.add('hide');
+      $('logoutBtn').classList.remove('hide');
+      if (user.role === 'employee') { loginAsEmployee(); } else { loginAsAdmin(); }
+      $('username').value=''; $('password').value=''; clearLoginError();
+    };
+
+    window.logout = function(){
+      currentUser = null;
+      $('employeeView').classList.add('hide');
+      $('adminView').classList.add('hide');
+      $('logoutBtn').classList.add('hide');
+      $('loginView').classList.remove('hide');
+      resetLocks();
+    };
+
+    function loginAsEmployee(){
+      $('employeeView').classList.remove('hide');
+      $('employeeName').textContent = `${currentUser.name || currentUser.username} • employee`;
+      // initialize form
+      updateStoreDropDowns();
+      updateProductDropdown();
+      const d = new Date(); $('saleDate').value = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().split('T')[0]; // local date
+      loadTodaysSalesFromFirebase();
+    }
+
+    function loginAsAdmin(){
+      $('adminView').classList.remove('hide');
+      updateEmployeeTable(); updateStoreTable(); updateProductTable(); updatePricingTable();
+      updatePriceFormDropdowns();
+      updateYesterdaysSalesFromFirebase();
+      updateAllSalesTable();
+    }
+
+    function showLoginError(msg){ $('loginError').textContent = msg; }
+    function clearLoginError(){ $('loginError').textContent = ''; }
+
+    // ===================== EMPLOYEE — SALES ENTRY =====================
+    function updateStoreDropDowns(){
+      const ss = $('storeSelect');
+      const ps = $('priceStore');
+      if (ss){ ss.innerHTML = `<option value="">Select store</option>` + stores.map(s=>`<option value="store${s.id}" data-id="${s.id}">${s.name||'Store'}</option>`).join(''); }
+      if (ps){ ps.innerHTML = `<option value="">Select store</option>` + stores.map(s=>`<option value="${s.id}">${s.name||'Store'}</option>`).join(''); }
+    }
+
+    function updateProductDropdown(){
+      const el = $('productSelect');
+      if (!el) return;
+      el.innerHTML = `<option value="">Select product</option>` + products
+        .map(p=>`<option value="product${p.id}" data-id="${p.id}">${p.name||p.productName}</option>`).join('');
+      updateTotal();
+    }
+    function updatePriceFormDropdowns(){
+      const pp = $('priceProduct');
+      if (pp){ pp.innerHTML = `<option value="">Select product</option>` + products.map(p=>`<option value="${p.id}">${p.name||p.productName}</option>`).join(''); }
+    }
+
+    function getProductPrice(productId, storeId){
+      const row = storePricing.find(p => Number(p.productId)==Number(productId) && Number(p.storeId)==Number(storeId));
+      return Number(row?.price || 0);
+    }
+
+    window.onStoreChange = function(){ updateTotal(); }
+
+    window.updateTotal = function(){
+      const pSel = $('productSelect').value;
+      const sSel = $('storeSelect').value;
+      const q = Number($('quantity').value || 1);
+      const pid = pSel ? Number(pSel.replace('product','')) : null;
+      const sid = sSel ? Number(sSel.replace('store','').replace(/[^\d]/g,'')) : null;
+      const price = (pid && sid) ? getProductPrice(pid, sid) : 0;
+      $('unitPrice').textContent = fmtMoney(price);
+      $('totalAmount').textContent = fmtMoney(price*q);
+    };
+
+    window.resetLocks = function(){
+      isStoreLocked = false; isDateLocked = false; lockedStore = null; lockedDate = null;
+      $('storeSelect').disabled = false; $('storeSelect').classList.remove('locked');
+      $('saleDate').disabled = false; $('saleDate').classList.remove('locked');
+    };
+
+    window.recordSale = function(){
+      const storeSelect = $('storeSelect');
+      const productSelect = $('productSelect');
+      const dateInput = $('saleDate');
+      const quantityInput = $('quantity');
+
+      if(!storeSelect.value) return toast('Please select a store','error');
+      if(!productSelect.value) return toast('Please select a product','error');
+      if(!dateInput.value) return toast('Please select a date','error');
+
+      if(!isStoreLocked){ isStoreLocked = true; lockedStore = storeSelect.value; storeSelect.disabled = true; storeSelect.classList.add('locked'); }
+      if(!isDateLocked){ isDateLocked = true; lockedDate = dateInput.value; dateInput.disabled = true; dateInput.classList.add('locked'); }
+
+      const productId = Number(productSelect.value.replace('product',''));
+      const storeId   = Number(storeSelect.value.replace('store','').replace(/[^\d]/g,''));
+      const price     = getProductPrice(productId, storeId);
+      const quantity  = Number(quantityInput.value || 1);
+      const total     = price * quantity;
+      const now = new Date();
+
+      const sale = {
+        time: fmtMuscat(now, { hour:'2-digit', minute:'2-digit' }),
+        store: storeSelect.options[storeSelect.selectedIndex].text,
+        storeId,
+        product: productSelect.options[productSelect.selectedIndex].text,
+        productId,
+        quantity,
+        amount: total,
+        date: dateInput.value,
+        employee: currentUser.username,
+        timestamp: new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString()
+      };
+
+      set(push(ref(db,'sales')), sale).then(()=>{
+        $('productSelect').value=''; $('quantity').value='1'; updateTotal();
+        toast('Sale recorded successfully!','ok');
+      }).catch(e=>toast('Failed to save sale: '+e.message,'error'));
+    };
+
+    function loadTodaysSalesFromFirebase(){
+      const today = new Date().toISOString().split('T')[0];
+      const mine = __allSales.filter(s => s.employee===currentUser.username && s.date===today);
+      // stats
+      const totalSales = mine.reduce((a,b)=>a + Number(b.amount||0), 0);
+      const totalQty   = mine.reduce((a,b)=>a + Number(b.quantity||0), 0);
+      const commission = Number(currentUser.commission || 0);
+      const estSalary  = totalSales * (commission/100);
+      $('statSales').textContent = fmtMoney(totalSales);
+      $('statQty').textContent   = totalQty;
+      $('statSalary').textContent = fmtMoney(estSalary);
+      // table
+      const tbody = $('salesTableBody');
+      tbody.innerHTML = mine.map(s=>`<tr>
+        <td>${s.time}</td><td>${s.store}</td><td>${s.product}</td>
+        <td class="right">${s.quantity}</td><td class="right">${fmtMoney(s.amount)}</td>
+      </tr>`).join('');
+    }
+
+    // ===================== ADMIN — CRUD =====================
+    // Employees
+    function openEmpForm(){ $('empForm').classList.remove('hide'); }
+    function closeEmpForm(){ $('empForm').classList.add('hide'); $('empName').value=''; $('empUser').value=''; $('empPass').value=''; $('empFix').value=''; $('empCom').value=''; $('empRole').value='employee'; }
+    function saveEmployee(){
+      const emp = {
+        name: $('empName').value.trim(),
+        username: $('empUser').value.trim(),
+        password: $('empPass').value.trim(),
+        fixedSalary: Number($('empFix').value||0),
+        commission: Number($('empCom').value||0),
+        role: $('empRole').value || 'employee',
+        status: 'Active'
+      };
+      if(!emp.name || !emp.username || !emp.password) return toast('Fill name, username, password','error');
+      set(push(ref(db,'employees')), emp).then(()=>{ toast('Employee added','ok'); closeEmpForm(); }).catch(e=>toast(e.message,'error'));
+    }
+    function updateEmployeeTable(){
+      const tb = $('empBody'); if(!tb) return;
+      tb.innerHTML = employees.map(e => `<tr>
+        <td>${e.name||''}</td><td>${e.username||''}</td><td>${e.role||''}</td>
+        <td class="right">
+          <button class="btn-ghost btn-mini" onclick="editEmp('${e.id}')">Edit</button>
+          <button class="btn-danger btn-mini" onclick="delEmp('${e.id}')">Delete</button>
+        </td>
+      </tr>`).join('');
+    }
+    window.editEmp = (id)=>{
+      const e = employees.find(x=>x.id===id); if(!e) return;
+      openEmpForm();
+      $('empName').value=e.name||''; $('empUser').value=e.username||''; $('empPass').value=e.password||'';
+      $('empFix').value=e.fixedSalary||0; $('empCom').value=e.commission||0; $('empRole').value=e.role||'employee';
+      const saveBtn = $('empForm').querySelector('.btn2');
+      saveBtn.onclick = ()=>{
+        const upd = {
+          name:$('empName').value.trim(),
+          username:$('empUser').value.trim(),
+          password:$('empPass').value.trim(),
+          fixedSalary:Number($('empFix').value||0),
+          commission:Number($('empCom').value||0),
+          role:$('empRole').value||'employee'
+        };
+        update(ref(db,`employees/${id}`), upd).then(()=>{ toast('Employee updated','ok'); closeEmpForm(); saveBtn.onclick=saveEmployee; });
+      };
+    };
+    window.delEmp = (id)=>{ if(confirm('Delete employee?')) remove(ref(db,`employees/${id}`)).then(()=>toast('Deleted','ok')); };
+
+    // Stores
+    function openStoreForm(){ $('storeForm').classList.remove('hide'); }
+    function closeStoreForm(){ $('storeForm').classList.add('hide'); $('storeName').value=''; }
+    function saveStore(){
+      const store = { name: $('storeName').value.trim() };
+      if(!store.name) return toast('Enter store name','error');
+      set(push(ref(db,'stores')), store).then(()=>{ toast('Store added','ok'); closeStoreForm(); }).catch(e=>toast(e.message,'error'));
+    }
+    function updateStoreTable(){
+      const tb = $('storeBody'); if(!tb) return;
+      tb.innerHTML = stores.map(s=>`<tr>
+        <td>${s.name||''}</td>
+        <td class="right">
+          <button class="btn-ghost btn-mini" onclick="editStore('${s.id}')">Edit</button>
+          <button class="btn-danger btn-mini" onclick="delStore('${s.id}')">Delete</button>
+        </td>
+      </tr>`).join('');
+    }
+    window.editStore = (id)=>{
+      const s = stores.find(x=>x.id===id); if(!s) return;
+      openStoreForm(); $('storeName').value=s.name||'';
+      const btn = $('storeForm').querySelector('.btn2');
+      btn.onclick = ()=>{ update(ref(db,`stores/${id}`), { name:$('storeName').value.trim() }).then(()=>{ toast('Store updated','ok'); closeStoreForm(); btn.onclick=saveStore; }); };
+    };
+    window.delStore = (id)=>{ if(confirm('Delete store?')) remove(ref(db,`stores/${id}`)).then(()=>toast('Deleted','ok')); };
+
+    // Products
+    function openProdForm(){ $('prodForm').classList.remove('hide'); }
+    function closeProdForm(){ $('prodForm').classList.add('hide'); $('prodName').value=''; }
+    function saveProduct(){
+      const prod = { name: $('prodName').value.trim() };
+      if(!prod.name) return toast('Enter product name','error');
+      set(push(ref(db,'products')), prod).then(()=>{ toast('Product added','ok'); closeProdForm(); }).catch(e=>toast(e.message,'error'));
+    }
+    function updateProductTable(){
+      const tb = $('prodBody'); if(!tb) return;
+      tb.innerHTML = products.map(p=>`<tr>
+        <td>${p.name||''}</td>
+        <td class="right">
+          <button class="btn-ghost btn-mini" onclick="editProd('${p.id}')">Edit</button>
+          <button class="btn-danger btn-mini" onclick="delProd('${p.id}')">Delete</button>
+        </td>
+      </tr>`).join('');
+    }
+    window.editProd = (id)=>{
+      const p = products.find(x=>x.id===id); if(!p) return;
+      openProdForm(); $('prodName').value=p.name||'';
+      const btn = $('prodForm').querySelector('.btn2');
+      btn.onclick = ()=>{ update(ref(db,`products/${id}`), { name:$('prodName').value.trim() }).then(()=>{ toast('Product updated','ok'); closeProdForm(); btn.onclick=saveProduct; }); };
+    };
+    window.delProd = (id)=>{ if(confirm('Delete product?')) remove(ref(db,`products/${id}`)).then(()=>toast('Deleted','ok')); };
+
+    // Pricing
+    function openPriceForm(){ $('priceForm').classList.remove('hide'); }
+    function closePriceForm(){ $('priceForm').classList.add('hide'); $('priceValue').value=''; $('priceStore').value=''; $('priceProduct').value=''; }
+    function savePrice(){
+      const storeId = $('priceStore').value;
+      const productId = $('priceProduct').value;
+      const price = Number($('priceValue').value || 0);
+      if(!storeId || !productId || !price) return toast('Select store, product, and set price','error');
+      const existing = storePricing.find(p=> String(p.storeId)===String(storeId) && String(p.productId)===String(productId));
+      if (existing){
+        update(ref(db,`storePricing/${existing.id}`), { price }).then(()=>{ toast('Price updated','ok'); closePriceForm(); });
+      } else {
+        set(push(ref(db,'storePricing')), { storeId, productId, price }).then(()=>{ toast('Price assigned','ok'); closePriceForm(); });
+      }
+    }
+    function updatePricingTable(){
+      const tb = $('priceBody'); if(!tb) return;
+      const sName = id => (stores.find(s=>String(s.id)===String(id))?.name)||'-';
+      const pName = id => (products.find(p=>String(p.id)===String(id))?.name)||'-';
+      tb.innerHTML = storePricing.map(p=>`<tr>
+        <td>${sName(p.storeId)}</td><td>${pName(p.productId)}</td>
+        <td class="right">${fmtMoney(p.price)}</td>
+        <td class="right">
+          <button class="btn-ghost btn-mini" onclick="editPrice('${p.id}')">Edit</button>
+          <button class="btn-danger btn-mini" onclick="delPrice('${p.id}')">Delete</button>
+        </td>
+      </tr>`).join('');
+    }
+    window.editPrice = (id)=>{
+      const p = storePricing.find(x=>x.id===id); if(!p) return;
+      openPriceForm(); $('priceStore').value=String(p.storeId); $('priceProduct').value=String(p.productId); $('priceValue').value=Number(p.price||0);
+      const btn = $('priceForm').querySelector('.btn2');
+      btn.onclick = ()=>{ update(ref(db,`storePricing/${id}`), { price: Number($('priceValue').value||0) }).then(()=>{ toast('Price updated','ok'); closePriceForm(); btn.onclick=savePrice; }); };
+    };
+    window.delPrice = (id)=>{ if(confirm('Delete price?')) remove(ref(db,`storePricing/${id}`)).then(()=>toast('Deleted','ok')); };
+
+    // Yesterday summary + all sales (admin)
+    function updateYesterdaysSalesFromFirebase(){
+      const y = new Date(); y.setDate(y.getDate()-1);
+      const yStr = y.toISOString().split('T')[0];
+      const ys = __allSales.filter(s => s.date === yStr);
+      $('yesterdayTotalSales').textContent = fmtMoney(ys.reduce((sum,s)=>sum+Number(s.amount||0),0));
+      $('yesterdayTotalQty').textContent   = ys.reduce((sum,s)=>sum+Number(s.quantity||0),0);
+      $('yesterdayDate').textContent = fmtMuscat(y, { month:'short', day:'numeric' });
+      $('yesterdayDateFull').textContent = fmtMuscat(y, { weekday:'long',year:'numeric',month:'long',day:'numeric' });
+    }
+    function updateAllSalesTable(){
+      const tb = $('allSalesBody'); if(!tb) return;
+      tb.innerHTML = __allSales.slice().sort((a,b)=>{
+        const ka = (a.date||'') + ' ' + (a.time||'');
+        const kb = (b.date||'') + ' ' + (b.time||'');
+        return kb.localeCompare(ka);
+      }).map(s=>`<tr>
+          <td>${s.date||''}</td><td>${s.time||''}</td><td>${s.employee||''}</td><td>${s.store||''}</td><td>${s.product||''}</td>
+          <td class="right">${s.quantity||0}</td><td class="right">${fmtMoney(s.amount||0)}</td>
+        </tr>`).join('');
+    }
+
+    // ===================== CSV EXPORT =====================
+    window.exportCSV = function(){
+      const rows = [
+        ['date','time','employee','store','product','quantity','amount','productId','storeId','timestamp']
+      ];
+      __allSales.forEach(s=>{
+        rows.push([s.date||'', s.time||'', s.employee||'', s.store||'', (s.product||'').toString().replace(/,/g,' '), s.quantity||0, Number(s.amount||0), s.productId||'', s.storeId||'', s.timestamp||'']);
+      });
+      const csv = rows.map(r=>r.map(x=>String(x)).map(x=> x.includes(',')?`"${x.replace(/"/g,'""')}"`:x).join(',')).join('\n');
+      const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date();
+      a.href = url;
+      a.download = `eden-sales-${stamp.getFullYear()}-${String(stamp.getMonth()+1).padStart(2,'0')}-${String(stamp.getDate()).padStart(2,'0')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    };
+
+    // ===================== UI HELPERS =====================
+    function toast(msg,type='ok'){
+      const el = $('saleMsg'); el.textContent = msg;
+      el.className = (type==='ok'?'success':'error') + ' mini';
+      setTimeout(()=>{ el.textContent=''; }, 2200);
+    }
+  </script>
+
+  <!-- Quick start help:
+       1) In Firebase RTDB, set temporary dev rules:
+          { "rules": { ".read": true, ".write": true } }
+       2) Seed /employees with at least:
+          { "name":"Manager","username":"manager","password":"manager123","role":"admin" }
+          { "name":"John Doe","username":"john.doe","password":"emp123","role":"employee","commission":10 }
+       3) Add a store in Admin ▸ Stores (e.g., "Mall A")
+       4) Add a product in Admin ▸ Products (e.g., "Blue Oud 50ml")
+       5) Assign a price in Admin ▸ Price Matrix (store + product + price)
+       6) Login & record sales. All data streams live.
+  -->
+</body>
+</html>
